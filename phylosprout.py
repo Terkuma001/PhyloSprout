@@ -9,10 +9,11 @@ Original file is located at
 
 """
 PhyloSprout: True Taxonomy & Phylogenomic Analysis Platform
+Compatible with Python 3.10–3.11
+Avoids ete3 cgi/webplugin issues
 
 Author: Terkuma Saaondo
-Affiliation: BioSprout Hub
-Contact: biosprouthub@gmail.com | +2348054182705
+BioSprout Hub
 """
 
 import streamlit as st
@@ -27,7 +28,7 @@ import tempfile
 import os
 
 # -----------------------------
-# GLOBAL CONFIGURATION
+# CONFIGURATION
 # -----------------------------
 Entrez.email = "biosprouthub@gmail.com"
 ncbi = NCBITaxa()
@@ -39,20 +40,18 @@ st.set_page_config(
 )
 
 # -----------------------------
-# UI HEADER
+# HEADER
 # -----------------------------
 st.markdown("""
 # 🧬 **PhyloSprout**
 ### *From Sequence to Species*
 
-A **BioSprout Hub** platform for
-**True Taxonomy Inference & Phylogenomic Analysis**
+BioSprout Hub platform for **True Taxonomy & Phylogenomic Analysis**
 
-**Built by:** **Terkuma Saaondo**
+**Built by:** Terkuma Saaondo
 📞 +2348054182705
 📧 biosprouthub@gmail.com
 """)
-
 st.divider()
 
 # -----------------------------
@@ -65,9 +64,10 @@ uploaded_files = st.file_uploader(
 )
 
 # -----------------------------
-# CORE FUNCTIONS
+# FUNCTIONS
 # -----------------------------
 def run_blast(sequence):
+    """Run BLAST against NCBI nt database."""
     handle = NCBIWWW.qblast(
         program="blastn",
         database="nt",
@@ -78,12 +78,14 @@ def run_blast(sequence):
 
 
 def fetch_taxid(accession):
+    """Fetch TaxID from NCBI Entrez."""
     handle = Entrez.esummary(db="nuccore", id=accession)
     record = Entrez.read(handle)
     return int(record[0]["TaxId"])
 
 
 def resolve_taxonomy(taxid):
+    """Resolve lineage using NCBITaxa."""
     lineage = ncbi.get_lineage(taxid)
     names = ncbi.get_taxid_translator(lineage)
     ranks = ncbi.get_rank(lineage)
@@ -114,7 +116,6 @@ def resolve_taxonomy(taxid):
             taxonomy["Genus"] = names[t]
         elif rank == "species":
             taxonomy["Species"] = names[t]
-
     return taxonomy
 
 
@@ -140,18 +141,14 @@ def run_fasttree(alignment_fasta, output_tree):
 # -----------------------------
 if uploaded_files:
     sequences = []
-
     for file in uploaded_files:
         content = file.getvalue().decode("utf-8")
         sequences.extend(list(SeqIO.parse(StringIO(content), "fasta")))
 
     st.success(f"Loaded {len(sequences)} sequences")
 
-    # -----------------------------
     # TAXONOMY INFERENCE
-    # -----------------------------
     results = []
-
     for record in sequences:
         with st.spinner(f"Inferring taxonomy for {record.id}"):
             try:
@@ -160,7 +157,6 @@ if uploaded_files:
                     accession = blast_record.alignments[0].accession
                     taxid = fetch_taxid(accession)
                     taxonomy = resolve_taxonomy(taxid)
-
                     taxonomy.update({
                         "Sequence ID": record.id,
                         "Length": len(record.seq),
@@ -172,25 +168,19 @@ if uploaded_files:
                 st.warning(f"Taxonomy inference failed for {record.id}")
 
     df = pd.DataFrame(results)
-
     st.subheader("📊 Taxonomic Classification")
     st.dataframe(df, use_container_width=True)
 
-    # -----------------------------
-    # REAL PHYLOGENETIC TREE
-    # -----------------------------
+    # PHYLOGENETIC TREE
     st.subheader("🌳 Phylogenetic Tree (MAFFT + FastTree)")
-
     with tempfile.TemporaryDirectory() as tmp:
         raw_fasta = os.path.join(tmp, "input.fasta")
         aligned_fasta = os.path.join(tmp, "aligned.fasta")
         tree_file = os.path.join(tmp, "tree.nwk")
-
         SeqIO.write(sequences, raw_fasta, "fasta")
 
         with st.spinner("Running MAFFT alignment..."):
             run_mafft(raw_fasta, aligned_fasta)
-
         with st.spinner("Building phylogenetic tree with FastTree..."):
             run_fasttree(aligned_fasta, tree_file)
 
@@ -204,21 +194,13 @@ if uploaded_files:
                 "phylosprout_tree.nwk"
             )
 
-    # -----------------------------
-    # VISUAL ANALYTICS
-    # -----------------------------
+    # SEQUENCE LENGTH
     st.subheader("📈 Sequence Length Distribution")
-
-    fig_len = px.bar(
-        df,
-        x="Sequence ID",
-        y="Length",
-        color="Length"
-    )
+    fig_len = px.bar(df, x="Sequence ID", y="Length", color="Length")
     st.plotly_chart(fig_len, use_container_width=True)
 
+    # TAXONOMIC HIERARCHY
     st.subheader("🌍 Taxonomic Hierarchy")
-
     fig_tax = px.sunburst(
         df,
         path=[

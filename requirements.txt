@@ -1,4 +1,11 @@
-streamlit
-biopython
-ete3
-plotly
+# Streamlit for UI
+streamlit>=1.30
+
+# Biopython for sequence handling and BLAST
+biopython>=1.80
+
+# ETE3 for taxonomy; avoid webplugin issues
+ete3==3.1.2.post2
+
+# Plotly for interactive visualizations
+plotly>=5.18
