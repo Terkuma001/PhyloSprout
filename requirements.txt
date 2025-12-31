@@ -1,0 +1,4 @@
+streamlit
+biopython
+ete3
+plotly
